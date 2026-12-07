@@ -288,15 +288,15 @@ tfoot td{border-top:1px solid var(--line);font-weight:600;padding-top:11px}
       <div style="min-width:0"><h1>Minhas Comissões</h1><p id="subtopo">carregando a planilha…</p></div>
     </div>
     <div class="acoes">
-      <button class="bt" id="btPdf" title="PDF de uma página para mandar à chefe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span class="tx">PDF da quinzena</span></button>
-      <button class="bt" id="btCopiar" title="Copia as linhas da quinzena atual para colar na aba Histórico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span class="tx">Copiar para o Histórico</span></button>
+      <button class="bt" id="btPdf" title="PDF de uma página para mandar à chefe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span class="tx">PDF da semana</span></button>
+      <button class="bt" id="btCopiar" title="Copia as linhas da semana atual para colar na aba Histórico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span class="tx">Copiar para o Histórico</span></button>
       <button class="bt ic" id="btTema" title="Claro / escuro"></button>
     </div>
   </div>
 </header>
 
 <nav class="navabas" id="abas" hidden>
-  <button class="aba on" data-tab="quinzena">Quinzena</button>
+  <button class="aba on" data-tab="quinzena">Semana</button>
   <button class="aba" data-tab="historico">Histórico<span class="cont" id="contHist">0</span></button>
 </nav>
 
@@ -415,8 +415,19 @@ function tipoServico(obs){
 /* qual quinzena a data cai — usado para rotular o histórico */
 function rotuloQuinzena(d){
   if(!d) return '';
-  const q = d.getDate()<=15 ? '1ª' : '2ª';
-  return `${q} quinzena de ${MES[d.getMonth()]}/${d.getFullYear()}`;
+  /* desde 07/12/2026 o acerto é semanal (segunda a sábado) */
+  const seg=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));
+  const sab=new Date(seg.getFullYear(),seg.getMonth(),seg.getDate()+5);
+  const dm=x=>String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');
+  return `Semana de ${dm(seg)} a ${dm(sab)}/${sab.getFullYear()}`;
+}
+/* rótulo único para o lote que vai para o Histórico: do 1º serviço até o último */
+function rotuloLote(l){
+  const ds=l.map(x=>x.d).filter(Boolean).sort((a,b)=>a-b);
+  if(!ds.length) return '';
+  const dm=x=>String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');
+  const fim=ds[ds.length-1];
+  return `Semana de ${dm(ds[0])} a ${dm(fim)}/${fim.getFullYear()}`;
 }
 
 /* ---------------- leitura da planilha ---------------- */
@@ -589,7 +600,7 @@ function tabela(arr,{comQuinzena=false}={}){
   return `<div class="rolagem"><table>
     <thead><tr>
       <th>Data</th><th>Cliente</th><th>Serviço</th>
-      ${comQuinzena?'<th>Quinzena</th>':''}
+      ${comQuinzena?'<th>Acerto</th>':''}
       <th>Pagamento do cliente</th><th class="num">Minha comissão</th>
     </tr></thead>
     <tbody>${arr.map(x=>`<tr>
@@ -619,7 +630,7 @@ function montarPeriodos(){
   m.forEach((l,q)=>{ l.sort((a,b)=>a.d-b.d); fechadas.push({nome:q, lista:l, atual:false, recebido:l[0].recebido}); });
   fechadas.sort((a,b)=>a.lista[0].d-b.lista[0].d);
   PERIODOS=fechadas;
-  if(ATUAL.length) PERIODOS.push({nome:'Quinzena atual', lista:ATUAL, atual:true});
+  if(ATUAL.length) PERIODOS.push({nome:'Semana atual', lista:ATUAL, atual:true});
   pIdx=PERIODOS.length-1;
 }
 
@@ -669,8 +680,8 @@ function telaQuinzena(){
   const de=L[0].d, ate=L[L.length-1].d;
   const periodo=`${dia(de)} a ${diaAno(ate)}`;
   const nPend=L.filter(x=>pendente(x.fp)).length, nSem=L.filter(x=>!x.fp).length, nPagos=L.length-nPend-nSem;
-  if(P.atual) $('subtopo').textContent=`quinzena atual · ${diaAno(de)} a ${diaAno(ate)}`;
-  else if(!ATUAL.length) $('subtopo').textContent='a quinzena atual ainda não tem serviço lançado';
+  if(P.atual) $('subtopo').textContent=`semana atual · ${diaAno(de)} a ${diaAno(ate)}`;
+  else if(!ATUAL.length) $('subtopo').textContent='a semana atual ainda não tem serviço lançado';
 
   const G=graficoDias(P);
   const noDia = diaFiltro ? L.filter(x=>x.d.getTime()===diaFiltro.getTime()) : L;
@@ -699,18 +710,18 @@ function telaQuinzena(){
       <div class="cx ganhos anim">
         <div class="gtopo">
           <div class="nav-q">
-            <button id="qAnt" title="Quinzena anterior" ${pIdx===0?'disabled':''}>&lsaquo;</button>
-            <div class="qt"><b>${P.atual?'Quinzena atual':'Quinzena fechada'}</b><span>${periodo}${!P.atual&&P.recebido?' · recebida em '+diaAno(P.recebido):''}</span></div>
-            <button id="qProx" title="Próxima quinzena" ${pIdx===PERIODOS.length-1?'disabled':''}>&rsaquo;</button>
+            <button id="qAnt" title="Período anterior" ${pIdx===0?'disabled':''}>&lsaquo;</button>
+            <div class="qt"><b>${P.atual?'Semana atual':(/^semana/i.test(P.nome)?'Semana fechada':'Quinzena fechada')}</b><span>${periodo}${!P.atual&&P.recebido?' · recebida em '+diaAno(P.recebido):''}</span></div>
+            <button id="qProx" title="Próximo período" ${pIdx===PERIODOS.length-1?'disabled':''}>&rsaquo;</button>
           </div>
           <div class="valor">
-            <div class="r">${P.atual?'Minha comissão até agora':'Minha comissão nesta quinzena'}</div>
+            <div class="r">${P.atual?'Minha comissão até agora':'Minha comissão neste período'}</div>
             <div class="v num" data-ate="${total}" data-moeda="1">${RS(total)}</div>
             <div class="d">${L.length} ${plural(L.length,'serviço','serviços')}${nSem?' · relatório antigo, sem a forma de pagamento':''}</div>
           </div>
         </div>
         <div class="graf">${G.html}</div>
-        ${diaFiltro?`<div class="diasel"><span>Dia ${diaAno(diaFiltro)}: <b class="num">${RS(totDia)}</b> em ${noDia.length} ${plural(noDia.length,'serviço','serviços')}</span><button id="limparDia">ver a quinzena toda</button></div>`:''}
+        ${diaFiltro?`<div class="diasel"><span>Dia ${diaAno(diaFiltro)}: <b class="num">${RS(totDia)}</b> em ${noDia.length} ${plural(noDia.length,'serviço','serviços')}</span><button id="limparDia">ver a semana toda</button></div>`:''}
         <div class="resumo">
           <div class="it"><div class="r">Serviços</div><div class="v num">${L.length}</div></div>
           <div class="it"><div class="r">Média por serviço</div><div class="v num">${RS(total/L.length)}</div></div>
@@ -720,7 +731,7 @@ function telaQuinzena(){
       </div>
 
       <div class="cx anim" style="--i:1">
-        <div class="ext-cab"><h2>${diaFiltro?'Serviços do dia '+dia(diaFiltro):'Serviços da quinzena'}</h2><span class="sub" style="margin:0">a comissão é por serviço feito</span></div>
+        <div class="ext-cab"><h2>${diaFiltro?'Serviços do dia '+dia(diaFiltro):'Serviços da semana'}</h2><span class="sub" style="margin:0">a comissão é por serviço feito</span></div>
         <div class="chips">
           <button class="chip ${filtroSit==='todos'?'on':''}" data-sit="todos">Todos (${noDia.length})</button>
           <button class="chip ${filtroSit==='pagos'?'on':''}" data-sit="pagos">Cliente já pagou (${noDia.filter(x=>x.fp&&!pendente(x.fp)).length})</button>
@@ -739,7 +750,7 @@ function telaQuinzena(){
       </div>
       <div class="cx anim" style="--i:3">
         <h2>Clientes que mais renderam</h2>
-        <p class="sub">os ${porCliente.length} primeiros da quinzena</p>
+        <p class="sub">os ${porCliente.length} primeiros do período</p>
         ${listaBarras(porCliente)}
       </div>
     </div>
@@ -771,7 +782,7 @@ function telaHistorico(){
   if(!HIST.length){
     el.innerHTML=`<div class="cx"><div class="vazio">
       O histórico ainda está vazio.<br><br>
-      No fim de cada quinzena, clique em <b>Copiar para o Histórico</b> lá em cima,
+      No fim de cada semana, clique em <b>Copiar para o Histórico</b> lá em cima,
       cole na aba <b>Histórico</b> da planilha e só depois apague as linhas da aba Totais.<br>
       Assim o total do ano vai se formando aqui.
     </div></div>`;
@@ -802,13 +813,13 @@ function telaHistorico(){
     <div class="cx heroAno anim">
       <div class="r">Recebido em ${ano}</div>
       <div class="v num" data-ate="${total}" data-moeda="1">${RS(total)}</div>
-      <div class="d">${doAno.length} serviços · ${quinzenas.length} ${plural(quinzenas.length,'quinzena fechada','quinzenas fechadas')}</div>
+      <div class="d">${doAno.length} serviços · ${quinzenas.length} ${plural(quinzenas.length,'acerto','acertos')}</div>
     </div>
 
     <div class="grade4">
-      <div class="mini anim" style="--i:1"><div class="r">Média por quinzena</div>
+      <div class="mini anim" style="--i:1"><div class="r">Média por acerto</div>
         <div class="v v-azul" data-ate="${total/Math.max(quinzenas.length,1)}" data-moeda="1">${RS(total/Math.max(quinzenas.length,1))}</div>
-        <div class="n">sobre ${quinzenas.length} ${plural(quinzenas.length,'fechada','fechadas')}</div></div>
+        <div class="n">sobre ${quinzenas.length} ${plural(quinzenas.length,'acerto','acertos')}</div></div>
       <div class="mini anim" style="--i:2"><div class="r">Melhor mês</div>
         <div class="v v-verde" ${melhor?`data-ate="${melhor.v}" data-moeda="1"`:''}>${melhor?RS(melhor.v):'—'}</div>
         <div class="n">${melhor?melhor.r:'—'}</div></div>
@@ -824,10 +835,10 @@ function telaHistorico(){
     </div>
 
     <div class="cx longo anim" style="--i:5">
-      <h2>Quinzena a quinzena</h2>
+      <h2>Acerto a acerto</h2>
       <p class="sub">cada acerto fechado</p>
       <div class="rolagem"><table>
-        <thead><tr><th>Quinzena</th><th>Período</th><th>Recebido em</th>
+        <thead><tr><th>Acerto</th><th>Período</th><th>Recebido em</th>
           <th class="num">Serviços</th><th class="num">Minha comissão</th></tr></thead>
         <tbody>${porQuinzena.map(q=>`<tr>
           <td class="forte">${esc(q.q)}</td>
@@ -863,13 +874,13 @@ function relatorioChefe(){
   const el=$('relChefe');
   const P = PERIODOS[pIdx];
   const ATUAL = P ? P.lista : [];   /* a quinzena que está aberta na tela */
-  if(!ATUAL.length){ el.innerHTML='<p>Nenhum serviço lançado na quinzena atual.</p>'; return; }
+  if(!ATUAL.length){ el.innerHTML='<p>Nenhum serviço lançado na semana atual.</p>'; return; }
   const total=ATUAL.reduce((s,x)=>s+x.valor,0);
   const periodo=`${diaAno(ATUAL[0].d)} a ${diaAno(ATUAL[ATUAL.length-1].d)}`;
   el.className = ATUAL.length>60 ? 'mini' : ATUAL.length>40 ? 'compacto' : '';
   el.innerHTML=`
     <div class="rc-cab">
-      <div><h1>Comissões — Serviços da Quinzena</h1>
+      <div><h1>Comissões — Serviços da Semana</h1>
         <p class="rc-sub">Planeta Água · ${periodo}</p></div>
       <div class="rc-emit">emitido em ${new Date().toLocaleDateString('pt-BR')}</div>
     </div>
@@ -892,7 +903,7 @@ function desenhar(){
   $('contHist').textContent=HIST.length;
   $('rodape').innerHTML=
     `Dados lidos direto de <b>${ARQUIVO}</b>, nesta mesma pasta. Para atualizar o site, é só subir a planilha nova por cima.<br>`+
-    `${ATUAL.length} serviços na quinzena atual · ${HIST.length} no histórico.`;
+    `${ATUAL.length} serviços na semana atual · ${HIST.length} no histórico.`;
   botaoCopiar();
   animarNumeros($('tab-quinzena'));
 }
@@ -930,18 +941,18 @@ $('btPdf').onclick=()=>{
   relatorioChefe();
   /* nome sugerido do arquivo ao salvar o PDF */
   const tit=document.title, h=new Date();
-  document.title='Comissoes_Quinzena_'+String(h.getDate()).padStart(2,'0')+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+h.getFullYear();
+  document.title='Comissoes_Semana_'+String(h.getDate()).padStart(2,'0')+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+h.getFullYear();
   window.print();
   setTimeout(()=>{ document.title=tit; },800);
 };
 
 /* monta as linhas prontas para colar na aba Histórico */
 $('btCopiar').onclick=()=>{
-  if(!ATUAL.length){ toast('Não há nada na quinzena atual para arquivar.'); return; }
+  if(!ATUAL.length){ toast('Não há nada na semana atual para arquivar.'); return; }
   const hoje=new Date().toLocaleDateString('pt-BR');
   const linhas=ATUAL.map(x=>[
     diaAno(x.d), x.cliente, String(x.valor).replace('.',','), x.obs, x.fp,
-    rotuloQuinzena(x.d), hoje
+    rotuloLote(ATUAL), hoje
   ].join('\t')).join('\n');
   const ok=()=>toast(ATUAL.length+' linhas copiadas — cole na aba Histórico da planilha.');
   if(navigator.clipboard && window.isSecureContext){
